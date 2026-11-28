@@ -29,6 +29,7 @@ approval of their final content.
 | Setup and hook guidance describe that behavior | `README.md`, `src/commands/meta.ts`, `src/commands/hook.ts`, `skills/jev-axi/references/repo-setup.md` | Regenerate command references and run `pnpm check:skill` |
 | Candidate packages remain private | `package.json` | `private` is true; the fork has no public registry publishing configuration |
 | Fork automation performs no release or model-backed review publication | `.github/workflows/` | No inherited npm-release, major-tag, Jev review, or Jev triage workflow; ordinary CI remains |
+| CI carries the fork-only `required` (`CI gate`) job and an advisory `gate-passed` job that comments when it passes, appended as one block after upstream's jobs | `.github/workflows/ci.yml` | `gate-passed` is copied verbatim from `jobs.gate-passed` in nisavid/pipelines `docs/github-actions/required-gate.yml` at `5a27dfff1d9d9b103198bd3a738c279061094006`, is not a required check, and does no release or model-backed review publication; on sync, keep upstream's lines and this block intact as a unit, with `gate-passed` byte-identical to the pinned reference or to a deliberately re-pinned commit |
 
 The fork keeps upstream's plain `pull_request` trigger to simplify upstream
 syncs. Changing only the base branch is an `edited` event, so it does not
