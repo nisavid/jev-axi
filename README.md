@@ -372,7 +372,7 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: nisavid/jev-axi@fe4cb3cdb9239f26a98d8c57175ed38c8e5c0858
+      - uses: nisavid/jev-axi@42113191e7611daa9a7d99cf39fae1118dd87ae3
         with:
           api-key: ${{ secrets.TYPESAFE_API_KEY }}
 ```
@@ -398,7 +398,7 @@ jobs:
     if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: nisavid/jev-axi@fe4cb3cdb9239f26a98d8c57175ed38c8e5c0858
+      - uses: nisavid/jev-axi@42113191e7611daa9a7d99cf39fae1118dd87ae3
         with:
           mode: triage
           api-key: ${{ secrets.TYPESAFE_API_KEY }}
@@ -416,7 +416,7 @@ At revisions containing this hardening, the Action selects preinstalled Node 22+
 without changing the caller's PATH or selected Node version. Absolute privileged
 Bash ignores inherited functions/startup hooks, and both startup boundaries clear
 Node/native loader, OpenSSL provider, and TLS-disable overrides. The example pins
-above predate these launch protections; adopt a reviewed revision containing them.
+above contain these launch protections.
 The bundled CLI uses its fixed entry point rather than a job-level executable
 override. Use a separate privileged job for untrusted code: earlier steps can still
 alter shared files and runner state.

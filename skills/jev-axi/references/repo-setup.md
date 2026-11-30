@@ -207,7 +207,7 @@ jobs:
   review:
     runs-on: ubuntu-latest
     steps:
-      - uses: shiftynick/jev-axi@v0
+      - uses: nisavid/jev-axi@42113191e7611daa9a7d99cf39fae1118dd87ae3
         with:
           api-key: ${{ secrets.TYPESAFE_API_KEY }}
 ```
@@ -227,7 +227,7 @@ jobs:
     if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: shiftynick/jev-axi@v0
+      - uses: nisavid/jev-axi@42113191e7611daa9a7d99cf39fae1118dd87ae3
         with:
           mode: triage
           api-key: ${{ secrets.TYPESAFE_API_KEY }}
@@ -240,9 +240,11 @@ jobs:
 - Pull requests from forks get no secrets, so review skips there with a notice. Triage runs in the
   base repository and works for fork PRs, but only comments on same-repository PRs.
 - To triage a log inside the failing job instead: write the output to a file, then add a step with
-  `if: failure()`, `uses: shiftynick/jev-axi@v0`, `mode: triage`, `log-file: <file>`.
+  `if: failure()`, `uses: nisavid/jev-axi@42113191e7611daa9a7d99cf39fae1118dd87ae3`,
+  `mode: triage`, `log-file: <file>`.
 - Don't use `pull_request_target` for review: it would run with secrets on untrusted PR code.
 - **What leaves GitHub:** the PR diff, or the failed jobs' logs, with credentials redacted.
+- Pin the `nisavid/jev-axi` commit shown in these examples, never a mutable tag.
 
 ## Shared recipes
 
