@@ -35,7 +35,10 @@ approval of their final content.
 The fork keeps upstream's plain `pull_request` trigger to simplify upstream
 syncs. Changing only the base branch is an `edited` event, so it does not
 rerun `CI gate`. After a retarget, close and reopen the pull request or push
-a new commit to its head branch. Confirm that `CI gate` passed in the
+a new commit to its head branch. Do not rerun a CI run from before the
+retarget: a rerun uses the original run's test merge commit, built against
+the old base, so a `CI gate` pass from it does not test the pull request
+against the new base. Confirm that `CI gate` passed in the
 `pull_request` run triggered by that reopen or push for the retargeted pull
 request: a reopen leaves the earlier result on the same head commit, where
 it can still satisfy the required check only if the current test merge commit
