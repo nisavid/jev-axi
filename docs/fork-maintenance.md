@@ -1,9 +1,9 @@
 # Maintaining this Jev fork
 
-This fork records a PostToolUse `escalate` verdict without adding a note to the
-agent's context. The agent decides when it needs input. Assessments, scores,
-verdict precedence, `steer` notes, Stop behavior, and the safety veto remain part
-of Jev's contract.
+This fork words the PostToolUse `escalate` note differently from upstream: the
+agent checks whether something really blocks it, and asks the user only if it can
+name what. Assessments, scores, verdict precedence, when a note appears, `steer`
+notes, Stop behavior, and the safety veto remain part of Jev's contract.
 
 ## Source and destinations
 
@@ -25,9 +25,9 @@ approval of their final content.
 
 | Contract | Source | Preservation check |
 | --- | --- | --- |
-| PostToolUse escalation is recorded silently | `src/commands/hook.ts` | Pure and mixed high `needs_human` results retain `escalate` and produce no note; explanation reports `action: none` |
+| The PostToolUse escalation note asks the agent to name a blocker before it asks the user, where upstream says to stop and ask | `src/commands/hook.ts` | Pure and mixed high `needs_human` results retain `escalate` and produce the fork's wording; explanation reports `action: note` |
 | PostToolUse neither stores, counts, nor sends sidebar, connector-management, and session-to-session message calls, named exactly in `HOUSEKEEPING_TOOLS` | `src/supervise.ts`, `src/commands/hook.ts` | Each listed name leaves the window and count unchanged; a work tool with a similar name is still recorded; Stop and safety hooks are unaffected |
-| Setup and hook guidance describe that behavior | `README.md`, `src/commands/meta.ts`, `src/commands/hook.ts`, `skills/jev-axi/references/repo-setup.md` | Regenerate command references and run `pnpm check:skill` |
+| Setup and hook guidance describe that wording | `README.md`, `src/commands/meta.ts`, `src/commands/hook.ts`, `skills/jev-axi/references/repo-setup.md` | Regenerate command references and run `pnpm check:skill` |
 | Candidate packages remain private | `package.json` | `private` is true; the fork has no public registry publishing configuration |
 | Fork automation performs no release or model-backed review publication | `.github/workflows/` | No inherited npm-release, major-tag, Jev review, or Jev triage workflow; ordinary CI remains |
 | CI carries the fork-only `required` (`CI gate`) job and an advisory `gate-passed` job, appended as one block after upstream's jobs. After `CI gate` passes, `gate-passed` posts one comment per pull request head saying that the run's gates passed and that merge status is checked separately | `.github/workflows/ci.yml` | `gate-passed` is copied verbatim from `jobs.gate-passed` in nisavid/pipelines `docs/github-actions/required-gate.yml` at `bd204d966a8640fd0f15cd4c9f5350d8d173934c`, is not a required check, and does no release or model-backed review publication; on sync, keep upstream's lines and this block intact as a unit, with `gate-passed` byte-identical to the pinned reference or to a deliberately re-pinned commit |
