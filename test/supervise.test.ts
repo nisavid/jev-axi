@@ -294,26 +294,29 @@ describe("hook post-tool-use", () => {
     for (const tool_name of work) await main(["hook", "post-tool-use", "--every", "100", "--input", JSON.stringify({ session_id: "w1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
     expect(readSession("w1").events.map((e) => e.tool)).toEqual(work);
   });
-  it("records an escalation without a post-tool-use note", async () => {
+  it("adds a note on an escalation that asks for a named blocker before asking the user", async () => {
     configureFetch(fakeApi({ needs_human: 0.9, worker_stuck: 0.95, work_off_track: 0.85 }).fetch);
     await main(["hook", "post-tool-use", "--every", "1", "--input", JSON.stringify({
       session_id: "s3", transcript_path: transcript(), cwd: dir,
       tool_name: "Bash", tool_input: { command: "npm test" }, tool_response: { stdout: "still failing" },
     })], stdout);
-    expect(out).toBe("");
+    const note = JSON.parse(out).hookSpecificOutput.additionalContext;
+    expect(note).toContain("needs_human 0.9");
+    expect(note).toContain("ask the user only if you can name what it is");
+    expect(note).not.toContain("Stop and ask");
     const record = JSON.parse(readFileSync(join(dir, ".x", "config", "jev-axi", "stats", "supervise.jsonl"), "utf8"));
     expect(record).toMatchObject({
-      hook: "post-tool-use", verdict: "escalate", action: "none",
+      hook: "post-tool-use", verdict: "escalate", action: "note",
       needs_human: 0.9, worker_stuck: 0.95, work_off_track: 0.85,
     });
   });
-  it("explains a silent escalation without writing a supervision decision log", async () => {
+  it("explains an escalation without writing a supervision decision log", async () => {
     configureFetch(fakeApi({ needs_human: 0.9 }).fetch);
     await main(["hook", "post-tool-use", "--every", "1", "--explain", "--json", "--input", JSON.stringify({
       session_id: "s4", transcript_path: transcript(), cwd: dir,
       tool_name: "Bash", tool_input: { command: "npm test" }, tool_response: { stdout: "still failing" },
     })], stdout);
-    expect(JSON.parse(out)).toMatchObject({ verdict: "escalate", needs_human: 0.9, action: "none" });
+    expect(JSON.parse(out)).toMatchObject({ verdict: "escalate", needs_human: 0.9, action: "note" });
     expect(existsSync(join(dir, ".x", "config", "jev-axi", "stats", "supervise.jsonl"))).toBe(false);
   });
 });
