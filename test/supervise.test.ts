@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -265,6 +265,19 @@ describe("hook post-tool-use", () => {
     await post("old", "SendMessage");
     await post("new", "Bash");
     expect(readSession("old")).toEqual(before);
+  });
+  it("marks a session live without rewriting it, so a parallel call's event survives", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "live", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("Bash");
+    const file = join(dir, ".x", "state", "jev-axi", "sessions", "live.json");
+    const spaced = readFileSync(file, "utf8") + "\n";
+    writeFileSync(file, spaced);
+    const old = new Date(Date.now() - 3600 * 1000);
+    utimesSync(file, old, old);
+    await post("SendMessage");
+    expect(readFileSync(file, "utf8")).toBe(spaced);
+    expect(statSync(file).mtimeMs).toBeGreaterThan(old.getTime() + 1000);
   });
   it("still counts work tools, including ones whose names resemble housekeeping", async () => {
     configureFetch(fakeApi({}).fetch);
