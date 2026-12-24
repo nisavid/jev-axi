@@ -308,7 +308,7 @@ jev-axi setup supervise --remove
   most recent tool output are scored: implementation complete, tests sufficient, requirements
   satisfied, needs verification. Turns with no changes cost nothing.
 - **PostToolUse hook.** The last 30 tool calls are kept locally, leaving out sidebar,
-  connector, and session-to-session message calls, which are not counted either. Every 10 calls they are scored
+  connector-management, and session-to-session message calls, which are not counted either. Every 10 calls they are scored
   for: stuck in a loop, off track, blocked on a person. A `steer` verdict adds a note to the
   agent's context. An `escalate` verdict is recorded without a note; the agent decides when
   to ask for input. This hook never blocks.
