@@ -5210,7 +5210,7 @@ exec jev-axi hook pre-push
 });
 
 // src/supervise.ts
-import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, writeFileSync as writeFileSync7 } from "node:fs";
+import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, utimesSync, writeFileSync as writeFileSync7 } from "node:fs";
 import { spawnSync as spawnSync3 } from "node:child_process";
 import { join as join9 } from "node:path";
 function buildObservation(o) {
@@ -5340,6 +5340,11 @@ function startSession(id, cwd) {
     writeSession(id, s);
   }
   return s;
+}
+function keepSession(id, cwd) {
+  startSession(id, cwd);
+  const now = /* @__PURE__ */ new Date();
+  utimesSync(sessionFile(id), now, now);
 }
 function recordEvent(id, cwd, event) {
   const s = startSession(id, cwd);
@@ -5512,7 +5517,7 @@ async function superviseHook(name, args) {
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
       const tool = String(input["tool_name"] ?? "");
       if (HOUSEKEEPING_TOOLS.has(tool)) {
-        startSession(sessionId, cwd);
+        keepSession(sessionId, cwd);
         return explain({ skipped: `${tool} is a housekeeping call` }, "");
       }
       const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });

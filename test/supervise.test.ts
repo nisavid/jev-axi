@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -254,6 +254,17 @@ describe("hook post-tool-use", () => {
     expect(saved).toMatchObject({ count: 0, events: [], untracked: expect.arrayContaining(["earlier.ts"]) });
     await post("Bash");
     expect(readSession("b1")).toMatchObject({ base: saved.base, untracked: saved.untracked, count: 1 });
+  });
+  it("keeps a long-idle session's starting state alive through housekeeping calls", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (session_id: string, tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id, cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("old", "Bash");
+    const before = readSession("old");
+    const old = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+    utimesSync(join(dir, ".x", "state", "jev-axi", "sessions", "old.json"), old, old);
+    await post("old", "SendMessage");
+    await post("new", "Bash");
+    expect(readSession("old")).toEqual(before);
   });
   it("still counts work tools, including ones whose names resemble housekeeping", async () => {
     configureFetch(fakeApi({}).fetch);

@@ -9,7 +9,7 @@ import { SAFETY_QUESTIONS } from "../recipes/questions.js";
 import { buildSafetyState, decide, hookOutput, localVerdict, reasonText, redactSecrets, validateSafetyCommand, type Decision, type ToolCall } from "../safety.js";
 import { GIT_HOOKS_HELP, commitMsgHook, preCommitHook, prePushHook } from "./githooks.js";
 import { isStdinTTY, readStdinSync } from "../stdin.js";
-import { assess, HOUSEKEEPING_TOOLS, readSession, readTranscript, recordEvent, startSession, workDiff, type Assessment } from "../supervise.js";
+import { assess, HOUSEKEEPING_TOOLS, readSession, readTranscript, recordEvent, keepSession, workDiff, type Assessment } from "../supervise.js";
 import { PROGRESS_THRESHOLDS } from "../recipes/questions.js";
 import type { Renderable } from "./common.js";
 
@@ -185,7 +185,7 @@ async function superviseHook(name: "stop" | "post-tool-use", args: string[]): Pr
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
       const tool = String(input["tool_name"] ?? "");
       if (HOUSEKEEPING_TOOLS.has(tool)) {
-        startSession(sessionId, cwd);
+        keepSession(sessionId, cwd);
         return explain({ skipped: `${tool} is a housekeeping call` }, "");
       }
       const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
