@@ -190,6 +190,30 @@ describe("hook stop", () => {
   });
 });
 
+const HOUSEKEEPING = [
+  "mcp__ccd_sidebar__create_group",
+  "mcp__ccd_sidebar__create_section",
+  "mcp__ccd_sidebar__delete_group",
+  "mcp__ccd_sidebar__delete_section",
+  "mcp__ccd_sidebar__list_groups",
+  "mcp__ccd_sidebar__list_sections",
+  "mcp__ccd_sidebar__mark_completed",
+  "mcp__ccd_sidebar__move_sessions",
+  "mcp__ccd_sidebar__rename_group",
+  "mcp__ccd_sidebar__rename_section",
+  "mcp__ccd_sidebar__set_pinned",
+  "mcp__ccd_sidebar__set_unread",
+  "mcp__ccd_sidebar__set_view",
+  "mcp__ccd_connectors__reconnect_session_connector",
+  "mcp__ccd_connectors__session_connectors_status",
+  "mcp__ccd_connectors__set_session_connector_enabled",
+  "mcp__ccd_session_mgmt__send_message",
+  "SendMessage",
+  "mcp__codex_app__send_message_to_thread",
+  "codex_appsend_message_to_thread",
+  "collaborationsend_message",
+];
+
 describe("hook post-tool-use", () => {
   it("records events and checks the worker every N calls", async () => {
     const api = fakeApi({ worker_stuck: 0.9 });
@@ -209,16 +233,31 @@ describe("hook post-tool-use", () => {
     configureFetch(api.fetch);
     const extra = agent === "codex" ? { turn_id: "t1" } : {};
     const call = (tool_name: string) => main(["hook", "post-tool-use", "--every", "2", "--input", JSON.stringify({ session_id: `h-${agent}`, transcript_path: transcript(), cwd: dir, tool_name, tool_input: {}, tool_response: {}, ...extra })], stdout);
+    expect([...HOUSEKEEPING_TOOLS].sort()).toEqual([...HOUSEKEEPING].sort());
     await call("Bash");
-    for (const name of HOUSEKEEPING_TOOLS) await call(name);
+    for (const name of HOUSEKEEPING) await call(name);
     expect(api.requests).toHaveLength(0);
     expect(readSession(`h-${agent}`)).toMatchObject({ count: 1, events: [{ tool: "Bash" }] });
     await call("Bash");
     expect(api.requests[0].state.events.map((e: { tool: string }) => e.tool)).toEqual(["Bash", "Bash"]);
   });
+  it("saves the session's starting state on a housekeeping call, so earlier edits are not judged", async () => {
+    const api = fakeApi({});
+    configureFetch(api.fetch);
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: dir });
+    git("init", "-q");
+    git("-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "base", "--allow-empty");
+    writeFileSync(join(dir, "earlier.ts"), "export const before = 1;\n");
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "b1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("SendMessage");
+    const saved = readSession("b1");
+    expect(saved).toMatchObject({ count: 0, events: [], untracked: expect.arrayContaining(["earlier.ts"]) });
+    await post("Bash");
+    expect(readSession("b1")).toMatchObject({ base: saved.base, untracked: saved.untracked, count: 1 });
+  });
   it("still counts work tools, including ones whose names resemble housekeeping", async () => {
     configureFetch(fakeApi({}).fetch);
-    const work = ["Bash", "Agent", "mcp__ccd_session_mgmt__list_events", "mcp__ccd_session_mgmt__archive_session", "mcp__plugin_slack_slack__send_message", "mcp__ccd_sidebar__unknown_tool", "SendMessageToUser"];
+    const work = ["Bash", "Agent", "mcp__ccd_session_mgmt__list_events", "mcp__ccd_session_mgmt__archive_session", "mcp__plugin_slack_slack__send_message", "mcp__ccd_sidebar__unknown_tool", "SendMessageToUser", "collaborationfollowup_task"];
     for (const tool_name of work) await main(["hook", "post-tool-use", "--every", "100", "--input", JSON.stringify({ session_id: "w1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
     expect(readSession("w1").events.map((e) => e.tool)).toEqual(work);
   });

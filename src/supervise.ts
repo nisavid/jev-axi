@@ -226,19 +226,34 @@ export const HOUSEKEEPING_TOOLS: ReadonlySet<string> = new Set([
   "mcp__ccd_connectors__set_session_connector_enabled",
   "mcp__ccd_session_mgmt__send_message",
   "SendMessage",
+  // Codex: thread-to-thread (MCP and dynamic tool forms) and agent-to-agent; it joins a namespace with no separator.
+  "mcp__codex_app__send_message_to_thread",
+  "codex_appsend_message_to_thread",
+  "collaborationsend_message",
 ]);
+
+const writeSession = (id: string, s: Session): void => {
+  ensureDir(paths.sessionsDir());
+  writeFileSync(sessionFile(id), JSON.stringify(s));
+};
+
+/** The session, with the repository's starting state saved on first sight, so the Stop hook judges only its own work. */
+export function startSession(id: string, cwd: string): Session {
+  const s = readSession(id);
+  if (s.untracked === undefined) {
+    Object.assign(s, sessionBase(cwd));
+    pruneSessions();
+    writeSession(id, s);
+  }
+  return s;
+}
 
 /** Record one tool call in the session's bounded event tail. */
 export function recordEvent(id: string, cwd: string, event: SessionEvent): Session {
-  const s = readSession(id);
-  if (s.count === 0) {
-    Object.assign(s, sessionBase(cwd));
-    pruneSessions();
-  }
+  const s = startSession(id, cwd);
   s.count++;
   s.events = [...s.events, { tool: event.tool, input: event.input.slice(0, T.eventChars), result: event.result.slice(-T.eventChars) }].slice(-T.events);
-  ensureDir(paths.sessionsDir());
-  writeFileSync(sessionFile(id), JSON.stringify(s));
+  writeSession(id, s);
   return s;
 }
 

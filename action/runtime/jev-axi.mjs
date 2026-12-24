@@ -5332,16 +5332,20 @@ function readSession(id) {
     return { count: 0, events: [] };
   }
 }
-function recordEvent(id, cwd, event) {
+function startSession(id, cwd) {
   const s = readSession(id);
-  if (s.count === 0) {
+  if (s.untracked === void 0) {
     Object.assign(s, sessionBase(cwd));
     pruneSessions();
+    writeSession(id, s);
   }
+  return s;
+}
+function recordEvent(id, cwd, event) {
+  const s = startSession(id, cwd);
   s.count++;
   s.events = [...s.events, { tool: event.tool, input: event.input.slice(0, PROGRESS_THRESHOLDS.eventChars), result: event.result.slice(-PROGRESS_THRESHOLDS.eventChars) }].slice(-PROGRESS_THRESHOLDS.events);
-  ensureDir(paths.sessionsDir());
-  writeFileSync7(sessionFile(id), JSON.stringify(s));
+  writeSession(id, s);
   return s;
 }
 function pruneSessions(maxAgeMs = 7 * 24 * 3600 * 1e3) {
@@ -5355,7 +5359,7 @@ function pruneSessions(maxAgeMs = 7 * 24 * 3600 * 1e3) {
   } catch {
   }
 }
-var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile, HOUSEKEEPING_TOOLS;
+var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile, HOUSEKEEPING_TOOLS, writeSession;
 var init_supervise = __esm({
   "src/supervise.ts"() {
     "use strict";
@@ -5391,8 +5395,16 @@ ${s.slice(-max)}`;
       "mcp__ccd_connectors__session_connectors_status",
       "mcp__ccd_connectors__set_session_connector_enabled",
       "mcp__ccd_session_mgmt__send_message",
-      "SendMessage"
+      "SendMessage",
+      // Codex: thread-to-thread (MCP and dynamic tool forms) and agent-to-agent; it joins a namespace with no separator.
+      "mcp__codex_app__send_message_to_thread",
+      "codex_appsend_message_to_thread",
+      "collaborationsend_message"
     ]);
+    writeSession = (id, s) => {
+      ensureDir(paths.sessionsDir());
+      writeFileSync7(sessionFile(id), JSON.stringify(s));
+    };
   }
 });
 
@@ -5499,7 +5511,10 @@ async function superviseHook(name, args) {
       if (!sessionId) return explain({ skipped: "hook input has no session_id" }, "");
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
       const tool = String(input["tool_name"] ?? "");
-      if (HOUSEKEEPING_TOOLS.has(tool)) return explain({ skipped: `${tool} is a housekeeping call` }, "");
+      if (HOUSEKEEPING_TOOLS.has(tool)) {
+        startSession(sessionId, cwd);
+        return explain({ skipped: `${tool} is a housekeeping call` }, "");
+      }
       const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
       if (s.count % every !== 0) return explain({ skipped: `call ${s.count}; the worker is checked every ${every}` }, "");
       const job = transcript ? readTranscript(transcript).job : "";
