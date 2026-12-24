@@ -5210,7 +5210,7 @@ exec jev-axi hook pre-push
 });
 
 // src/supervise.ts
-import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, utimesSync, writeFileSync as writeFileSync7 } from "node:fs";
+import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, writeFileSync as writeFileSync7 } from "node:fs";
 import { spawnSync as spawnSync3 } from "node:child_process";
 import { join as join9 } from "node:path";
 function buildObservation(o) {
@@ -5342,9 +5342,9 @@ function startSession(id, cwd) {
   return s;
 }
 function keepSession(id, cwd) {
-  startSession(id, cwd);
-  const now = /* @__PURE__ */ new Date();
-  utimesSync(sessionFile(id), now, now);
+  const s = readSession(id);
+  if (s.untracked === void 0) startSession(id, cwd);
+  else writeSession(id, s);
 }
 function recordEvent(id, cwd, event) {
   const s = startSession(id, cwd);

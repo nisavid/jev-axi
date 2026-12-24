@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { evaluate, type EvalOptions, type EvalResult, type NoulAnswer } from "./client.js";
@@ -250,9 +250,9 @@ export function startSession(id: string, cwd: string): Session {
 
 /** Start the session if needed and mark it live, so pruning by age keeps its starting state. */
 export function keepSession(id: string, cwd: string): void {
-  startSession(id, cwd);
-  const now = new Date();
-  utimesSync(sessionFile(id), now, now);
+  const s = readSession(id);
+  if (s.untracked === undefined) startSession(id, cwd);
+  else writeSession(id, s); // rewriting refreshes its age, even if pruning removed it since the read
 }
 
 /** Record one tool call in the session's bounded event tail. */
