@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configureFetch } from "../src/client.js";
 import { main } from "../src/cli.js";
-import { buildObservation, decideProgress, readTranscript, recordEvent, readSession, workDiff } from "../src/supervise.js";
+import { buildObservation, decideProgress, readTranscript, recordEvent, readSession, workDiff, HOUSEKEEPING_TOOLS } from "../src/supervise.js";
 
 function fakeApi(nouls: Record<string, number> = {}, fallback = 0.1) {
   const requests: any[] = [];
@@ -203,6 +203,24 @@ describe("hook post-tool-use", () => {
     expect(api.requests[0].state.events).toHaveLength(3);
     expect(Object.keys(api.requests[0].questions)).toContain("worker_stuck");
     expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain("stuck");
+  });
+  it.each([["claude"], ["codex"]])("leaves housekeeping calls out of the window and the count (%s input)", async (agent) => {
+    const api = fakeApi({ worker_stuck: 0.9 });
+    configureFetch(api.fetch);
+    const extra = agent === "codex" ? { turn_id: "t1" } : {};
+    const call = (tool_name: string) => main(["hook", "post-tool-use", "--every", "2", "--input", JSON.stringify({ session_id: `h-${agent}`, transcript_path: transcript(), cwd: dir, tool_name, tool_input: {}, tool_response: {}, ...extra })], stdout);
+    await call("Bash");
+    for (const name of HOUSEKEEPING_TOOLS) await call(name);
+    expect(api.requests).toHaveLength(0);
+    expect(readSession(`h-${agent}`)).toMatchObject({ count: 1, events: [{ tool: "Bash" }] });
+    await call("Bash");
+    expect(api.requests[0].state.events.map((e: { tool: string }) => e.tool)).toEqual(["Bash", "Bash"]);
+  });
+  it("still counts work tools, including ones whose names resemble housekeeping", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const work = ["Bash", "Agent", "mcp__ccd_session_mgmt__list_events", "mcp__ccd_session_mgmt__archive_session", "mcp__plugin_slack_slack__send_message", "mcp__ccd_sidebar__unknown_tool", "SendMessageToUser"];
+    for (const tool_name of work) await main(["hook", "post-tool-use", "--every", "100", "--input", JSON.stringify({ session_id: "w1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    expect(readSession("w1").events.map((e) => e.tool)).toEqual(work);
   });
   it("records an escalation without a post-tool-use note", async () => {
     configureFetch(fakeApi({ needs_human: 0.9, worker_stuck: 0.95, work_off_track: 0.85 }).fetch);

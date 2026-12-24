@@ -203,6 +203,31 @@ export function readSession(id: string): Session {
   }
 }
 
+/**
+ * Calls that only tidy the harness or pass messages between sessions. They say nothing about the work,
+ * so PostToolUse neither stores nor counts them. Exact names: a pattern could drop a real work tool.
+ */
+export const HOUSEKEEPING_TOOLS: ReadonlySet<string> = new Set([
+  "mcp__ccd_sidebar__create_group",
+  "mcp__ccd_sidebar__create_section",
+  "mcp__ccd_sidebar__delete_group",
+  "mcp__ccd_sidebar__delete_section",
+  "mcp__ccd_sidebar__list_groups",
+  "mcp__ccd_sidebar__list_sections",
+  "mcp__ccd_sidebar__mark_completed",
+  "mcp__ccd_sidebar__move_sessions",
+  "mcp__ccd_sidebar__rename_group",
+  "mcp__ccd_sidebar__rename_section",
+  "mcp__ccd_sidebar__set_pinned",
+  "mcp__ccd_sidebar__set_unread",
+  "mcp__ccd_sidebar__set_view",
+  "mcp__ccd_connectors__reconnect_session_connector",
+  "mcp__ccd_connectors__session_connectors_status",
+  "mcp__ccd_connectors__set_session_connector_enabled",
+  "mcp__ccd_session_mgmt__send_message",
+  "SendMessage",
+]);
+
 /** Record one tool call in the session's bounded event tail. */
 export function recordEvent(id: string, cwd: string, event: SessionEvent): Session {
   const s = readSession(id);

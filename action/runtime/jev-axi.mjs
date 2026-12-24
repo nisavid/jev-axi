@@ -5355,7 +5355,7 @@ function pruneSessions(maxAgeMs = 7 * 24 * 3600 * 1e3) {
   } catch {
   }
 }
-var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile;
+var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile, HOUSEKEEPING_TOOLS;
 var init_supervise = __esm({
   "src/supervise.ts"() {
     "use strict";
@@ -5373,6 +5373,26 @@ ${s.slice(-max)}`;
     isCredentialFile = (path) => CREDENTIAL_FILE.test(path.replaceAll("\\", "/")) && !/\.(example|sample|template)$/i.test(path);
     untrackedFiles = (cwd) => (git(["ls-files", "--others", "--exclude-standard"], cwd) ?? "").split("\n").filter(Boolean);
     sessionFile = (id) => join9(paths.sessionsDir(), `${id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80)}.json`);
+    HOUSEKEEPING_TOOLS = /* @__PURE__ */ new Set([
+      "mcp__ccd_sidebar__create_group",
+      "mcp__ccd_sidebar__create_section",
+      "mcp__ccd_sidebar__delete_group",
+      "mcp__ccd_sidebar__delete_section",
+      "mcp__ccd_sidebar__list_groups",
+      "mcp__ccd_sidebar__list_sections",
+      "mcp__ccd_sidebar__mark_completed",
+      "mcp__ccd_sidebar__move_sessions",
+      "mcp__ccd_sidebar__rename_group",
+      "mcp__ccd_sidebar__rename_section",
+      "mcp__ccd_sidebar__set_pinned",
+      "mcp__ccd_sidebar__set_unread",
+      "mcp__ccd_sidebar__set_view",
+      "mcp__ccd_connectors__reconnect_session_connector",
+      "mcp__ccd_connectors__session_connectors_status",
+      "mcp__ccd_connectors__set_session_connector_enabled",
+      "mcp__ccd_session_mgmt__send_message",
+      "SendMessage"
+    ]);
   }
 });
 
@@ -5478,7 +5498,9 @@ async function superviseHook(name, args) {
     if (name === "post-tool-use") {
       if (!sessionId) return explain({ skipped: "hook input has no session_id" }, "");
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
-      const s = recordEvent(sessionId, cwd, { tool: String(input["tool_name"] ?? ""), input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
+      const tool = String(input["tool_name"] ?? "");
+      if (HOUSEKEEPING_TOOLS.has(tool)) return explain({ skipped: `${tool} is a housekeeping call` }, "");
+      const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
       if (s.count % every !== 0) return explain({ skipped: `call ${s.count}; the worker is checked every ${every}` }, "");
       const job = transcript ? readTranscript(transcript).job : "";
       if (!job) return explain({ skipped: "no job found in the transcript" }, "");

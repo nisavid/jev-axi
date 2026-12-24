@@ -9,7 +9,7 @@ import { SAFETY_QUESTIONS } from "../recipes/questions.js";
 import { buildSafetyState, decide, hookOutput, localVerdict, reasonText, redactSecrets, validateSafetyCommand, type Decision, type ToolCall } from "../safety.js";
 import { GIT_HOOKS_HELP, commitMsgHook, preCommitHook, prePushHook } from "./githooks.js";
 import { isStdinTTY, readStdinSync } from "../stdin.js";
-import { assess, readSession, readTranscript, recordEvent, workDiff, type Assessment } from "../supervise.js";
+import { assess, HOUSEKEEPING_TOOLS, readSession, readTranscript, recordEvent, workDiff, type Assessment } from "../supervise.js";
 import { PROGRESS_THRESHOLDS } from "../recipes/questions.js";
 import type { Renderable } from "./common.js";
 
@@ -183,7 +183,9 @@ async function superviseHook(name: "stop" | "post-tool-use", args: string[]): Pr
     if (name === "post-tool-use") {
       if (!sessionId) return explain({ skipped: "hook input has no session_id" }, "");
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
-      const s = recordEvent(sessionId, cwd, { tool: String(input["tool_name"] ?? ""), input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
+      const tool = String(input["tool_name"] ?? "");
+      if (HOUSEKEEPING_TOOLS.has(tool)) return explain({ skipped: `${tool} is a housekeeping call` }, "");
+      const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
       if (s.count % every !== 0) return explain({ skipped: `call ${s.count}; the worker is checked every ${every}` }, "");
       const job = transcript ? readTranscript(transcript).job : "";
       if (!job) return explain({ skipped: "no job found in the transcript" }, "");
