@@ -13,3 +13,19 @@ Keep behavior changes suitable for upstream review in separate commits from
 fork policy and packaging. Submit nothing to `shiftynick/jev-axi` without Ivan's
 approval of the concrete submission. Installing or switching a live hook also
 requires a separate rollout decision.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in the GitHub Issues of `nisavid/jev-axi`, never upstream's; security
+problems are reported privately. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five canonical triage labels, verbatim: `needs-triage`, `needs-info`,
+`ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
