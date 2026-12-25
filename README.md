@@ -2,10 +2,11 @@
 
 [![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
-This maintained fork records PostToolUse human-escalation judgments without
-adding a supervision note. Fork candidates are private builds identified by
+This maintained fork words the PostToolUse human-escalation note differently:
+the agent checks whether something really blocks it, and asks the user only if
+it can name what. Fork candidates are private builds identified by
 their source commit and archive digest; the public npm package is upstream and
-does not include this correction. See [fork maintenance](docs/fork-maintenance.md)
+does not include this wording. See [fork maintenance](docs/fork-maintenance.md)
 for the build, qualification, and adoption requirements. Each candidate requires
 native Claude and Codex qualification.
 
@@ -309,9 +310,9 @@ jev-axi setup supervise --remove
   satisfied, needs verification. Turns with no changes cost nothing.
 - **PostToolUse hook.** The last 30 tool calls are kept locally, leaving out sidebar,
   connector-management, and session-to-session message calls, which are not counted either. Every 10 calls they are scored
-  for: stuck in a loop, off track, blocked on a person. A `steer` verdict adds a note to the
-  agent's context. An `escalate` verdict is recorded without a note; the agent decides when
-  to ask for input. This hook never blocks.
+  for: stuck in a loop, off track, blocked on a person. A `steer` or `escalate` verdict adds a note to the
+  agent's context. The `escalate` note asks the agent to interrupt you only if it can name
+  what blocks it. This hook never blocks.
 - **Fixed policy.** Jev only scores. A short ordered policy picks the verdict: a person is needed
   (`escalate`), stuck or off track (`steer`), then `continue`, `verify`, or `finish`. Scores
   between the thresholds count as unclear, and the hooks say nothing.

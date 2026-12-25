@@ -82,8 +82,9 @@ codes, exit codes, and input limits, see [references/results.md](references/resu
   was flagged, and let them run or approve it.
 - A note or stop message starting with `jev-axi supervision:` is advice from a fast model that saw
   only a slice of the session. Check it against the user's request. If it is right, change course
-  or finish the work; if it says a person is needed, stop and ask the user. If it is wrong, say
-  why in one line and carry on; don't loop trying to satisfy it.
+  or finish the work; if it says a person may be needed, check whether something really blocks
+  you, and ask the user only if you can name what it is. If it is wrong, say why in one line and
+  carry on; don't loop trying to satisfy it.
 - `jev-axi guard-exec` exiting 126 means the same: report it; don't run the command another way.
 - `jev_axi_pre_commit: blocked` means the staged changes add a credential. Remove it rather than
   committing with `--no-verify`, unless the user tells you to.

@@ -117,8 +117,8 @@ jev-axi setup supervise --remove --project
   with no changes make no API call; mid-range scores say nothing.
 - **PostToolUse hook:** keeps the last 30 tool calls locally and scores them every 10 calls,
   leaving out sidebar, connector-management, and session-to-session message calls. A
-  `steer` verdict adds a note to the agent's context. An `escalate` verdict is recorded without a
-  note; the agent decides when to ask for input. This hook never blocks.
+  `steer` or `escalate` verdict adds a note to the agent's context. The `escalate` note asks the
+  agent to interrupt the user only if it can name what blocks it. This hook never blocks.
 - **Install warn-only.** The scores are not calibrated for the project, and a wrong "not done"
   sends an agent back to finished work. Suggest `--block` only after the user has looked at the
   `supervise` section of `jev-axi stats` from real sessions (the full log is
