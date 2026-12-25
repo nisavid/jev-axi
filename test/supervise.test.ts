@@ -279,6 +279,15 @@ describe("hook post-tool-use", () => {
     expect(readFileSync(file, "utf8")).toBe(spaced);
     expect(statSync(file).mtimeMs).toBeGreaterThan(old.getTime() + 1000);
   });
+  it("repairs a session file that an interrupted write left unreadable", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "torn", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("Bash");
+    const file = join(dir, ".x", "state", "jev-axi", "sessions", "torn.json");
+    writeFileSync(file, readFileSync(file, "utf8").slice(0, 20));
+    await post("SendMessage");
+    expect(JSON.parse(readFileSync(file, "utf8")).untracked).toBeDefined();
+  });
   it("still counts work tools, including ones whose names resemble housekeeping", async () => {
     configureFetch(fakeApi({}).fetch);
     const work = ["Bash", "Agent", "mcp__ccd_session_mgmt__list_events", "mcp__ccd_session_mgmt__archive_session", "mcp__plugin_slack_slack__send_message", "mcp__ccd_sidebar__unknown_tool", "SendMessageToUser", "collaborationfollowup_task"];

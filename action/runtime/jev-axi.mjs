@@ -5343,12 +5343,15 @@ function startSession(id, cwd) {
 }
 function keepSession(id, cwd) {
   const s = readSession(id);
+  if (s.untracked === void 0) {
+    startSession(id, cwd);
+    return;
+  }
   try {
     const now = /* @__PURE__ */ new Date();
     utimesSync(sessionFile(id), now, now);
   } catch {
-    if (s.untracked === void 0) startSession(id, cwd);
-    else writeSession(id, s);
+    writeSession(id, s);
   }
 }
 function recordEvent(id, cwd, event) {
