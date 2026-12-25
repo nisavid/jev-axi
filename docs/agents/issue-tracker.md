@@ -23,8 +23,9 @@ of a session.
 ## Security problems
 
 A security problem never goes in a ticket, pull request, or public comment.
-Report it privately as [SECURITY.md](../../SECURITY.md) describes. A report to
-upstream is an upstream submission, so it waits for Ivan's approval of its
+Report it privately to upstream, through a
+[private vulnerability report on `shiftynick/jev-axi`](https://github.com/shiftynick/jev-axi/security/advisories/new).
+The report is an upstream submission, so it waits for Ivan's approval of its
 concrete text.
 
 ## Pull requests as a triage surface

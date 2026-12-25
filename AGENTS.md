@@ -19,7 +19,7 @@ requires a separate rollout decision.
 ### Issue tracker
 
 Issues live in the GitHub Issues of `nisavid/jev-axi`, never upstream's; security
-problems are reported privately. See `docs/agents/issue-tracker.md`.
+problems are reported privately to upstream. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
