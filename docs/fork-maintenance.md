@@ -26,6 +26,7 @@ approval of their final content.
 | Contract | Source | Preservation check |
 | --- | --- | --- |
 | PostToolUse escalation is recorded silently | `src/commands/hook.ts` | Pure and mixed high `needs_human` results retain `escalate` and produce no note; explanation reports `action: none` |
+| PostToolUse neither stores, counts, nor sends sidebar, connector-management, and session-to-session message calls, named exactly in `HOUSEKEEPING_TOOLS` | `src/supervise.ts`, `src/commands/hook.ts` | Each listed name leaves the window and count unchanged; a work tool with a similar name is still recorded; Stop and safety hooks are unaffected |
 | Setup and hook guidance describe that behavior | `README.md`, `src/commands/meta.ts`, `src/commands/hook.ts`, `skills/jev-axi/references/repo-setup.md` | Regenerate command references and run `pnpm check:skill` |
 | Candidate packages remain private | `package.json` | `private` is true; the fork has no public registry publishing configuration |
 | Fork automation performs no release or model-backed review publication | `.github/workflows/` | No inherited npm-release, major-tag, Jev review, or Jev triage workflow; ordinary CI remains |

@@ -5210,7 +5210,7 @@ exec jev-axi hook pre-push
 });
 
 // src/supervise.ts
-import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, writeFileSync as writeFileSync7 } from "node:fs";
+import { existsSync as existsSync12, readFileSync as readFileSync13, readdirSync as readdirSync3, statSync as statSync5, unlinkSync, utimesSync, writeFileSync as writeFileSync7 } from "node:fs";
 import { spawnSync as spawnSync3 } from "node:child_process";
 import { join as join9 } from "node:path";
 function buildObservation(o) {
@@ -5332,16 +5332,35 @@ function readSession(id) {
     return { count: 0, events: [] };
   }
 }
-function recordEvent(id, cwd, event) {
+function startSession(id, cwd) {
   const s = readSession(id);
-  if (s.count === 0) {
-    Object.assign(s, sessionBase(cwd));
-    pruneSessions();
+  if (s.untracked !== void 0) return s;
+  const start = sessionBase(cwd);
+  const latest = readSession(id);
+  if (latest.untracked !== void 0) return latest;
+  Object.assign(latest, start);
+  pruneSessions();
+  writeSession(id, latest);
+  return latest;
+}
+function keepSession(id, cwd) {
+  const s = readSession(id);
+  if (s.untracked === void 0) {
+    startSession(id, cwd);
+    return;
   }
+  try {
+    const now = /* @__PURE__ */ new Date();
+    utimesSync(sessionFile(id), now, now);
+  } catch {
+    writeSession(id, s);
+  }
+}
+function recordEvent(id, cwd, event) {
+  const s = startSession(id, cwd);
   s.count++;
   s.events = [...s.events, { tool: event.tool, input: event.input.slice(0, PROGRESS_THRESHOLDS.eventChars), result: event.result.slice(-PROGRESS_THRESHOLDS.eventChars) }].slice(-PROGRESS_THRESHOLDS.events);
-  ensureDir(paths.sessionsDir());
-  writeFileSync7(sessionFile(id), JSON.stringify(s));
+  writeSession(id, s);
   return s;
 }
 function pruneSessions(maxAgeMs = 7 * 24 * 3600 * 1e3) {
@@ -5355,7 +5374,7 @@ function pruneSessions(maxAgeMs = 7 * 24 * 3600 * 1e3) {
   } catch {
   }
 }
-var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile;
+var tail, head, CREDENTIAL_FILE, isCredentialFile, untrackedFiles, sessionFile, HOUSEKEEPING_TOOLS, writeSession;
 var init_supervise = __esm({
   "src/supervise.ts"() {
     "use strict";
@@ -5373,6 +5392,34 @@ ${s.slice(-max)}`;
     isCredentialFile = (path) => CREDENTIAL_FILE.test(path.replaceAll("\\", "/")) && !/\.(example|sample|template)$/i.test(path);
     untrackedFiles = (cwd) => (git(["ls-files", "--others", "--exclude-standard"], cwd) ?? "").split("\n").filter(Boolean);
     sessionFile = (id) => join9(paths.sessionsDir(), `${id.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 80)}.json`);
+    HOUSEKEEPING_TOOLS = /* @__PURE__ */ new Set([
+      "mcp__ccd_sidebar__create_group",
+      "mcp__ccd_sidebar__create_section",
+      "mcp__ccd_sidebar__delete_group",
+      "mcp__ccd_sidebar__delete_section",
+      "mcp__ccd_sidebar__list_groups",
+      "mcp__ccd_sidebar__list_sections",
+      "mcp__ccd_sidebar__mark_completed",
+      "mcp__ccd_sidebar__move_sessions",
+      "mcp__ccd_sidebar__rename_group",
+      "mcp__ccd_sidebar__rename_section",
+      "mcp__ccd_sidebar__set_pinned",
+      "mcp__ccd_sidebar__set_unread",
+      "mcp__ccd_sidebar__set_view",
+      "mcp__ccd_connectors__reconnect_session_connector",
+      "mcp__ccd_connectors__session_connectors_status",
+      "mcp__ccd_connectors__set_session_connector_enabled",
+      "mcp__ccd_session_mgmt__send_message",
+      "SendMessage",
+      // Codex: thread-to-thread (MCP and dynamic tool forms) and agent-to-agent; it joins a namespace with no separator.
+      "mcp__codex_app__send_message_to_thread",
+      "codex_appsend_message_to_thread",
+      "collaborationsend_message"
+    ]);
+    writeSession = (id, s) => {
+      ensureDir(paths.sessionsDir());
+      writeFileSync7(sessionFile(id), JSON.stringify(s));
+    };
   }
 });
 
@@ -5478,7 +5525,12 @@ async function superviseHook(name, args) {
     if (name === "post-tool-use") {
       if (!sessionId) return explain({ skipped: "hook input has no session_id" }, "");
       const every = Math.max(1, Number(p.values["--every"] ?? PROGRESS_THRESHOLDS.every) || PROGRESS_THRESHOLDS.every);
-      const s = recordEvent(sessionId, cwd, { tool: String(input["tool_name"] ?? ""), input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
+      const tool = String(input["tool_name"] ?? "");
+      if (HOUSEKEEPING_TOOLS.has(tool)) {
+        keepSession(sessionId, cwd);
+        return explain({ skipped: `${tool} is a housekeeping call` }, "");
+      }
+      const s = recordEvent(sessionId, cwd, { tool, input: asText(input["tool_input"]), result: asText(input["tool_response"]) });
       if (s.count % every !== 0) return explain({ skipped: `call ${s.count}; the worker is checked every ${every}` }, "");
       const job = transcript ? readTranscript(transcript).job : "";
       if (!job) return explain({ skipped: "no job found in the transcript" }, "");

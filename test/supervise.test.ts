@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configureFetch } from "../src/client.js";
 import { main } from "../src/cli.js";
-import { buildObservation, decideProgress, readTranscript, recordEvent, readSession, workDiff } from "../src/supervise.js";
+import { buildObservation, decideProgress, readTranscript, recordEvent, readSession, workDiff, HOUSEKEEPING_TOOLS } from "../src/supervise.js";
 
 function fakeApi(nouls: Record<string, number> = {}, fallback = 0.1) {
   const requests: any[] = [];
@@ -190,6 +190,30 @@ describe("hook stop", () => {
   });
 });
 
+const HOUSEKEEPING = [
+  "mcp__ccd_sidebar__create_group",
+  "mcp__ccd_sidebar__create_section",
+  "mcp__ccd_sidebar__delete_group",
+  "mcp__ccd_sidebar__delete_section",
+  "mcp__ccd_sidebar__list_groups",
+  "mcp__ccd_sidebar__list_sections",
+  "mcp__ccd_sidebar__mark_completed",
+  "mcp__ccd_sidebar__move_sessions",
+  "mcp__ccd_sidebar__rename_group",
+  "mcp__ccd_sidebar__rename_section",
+  "mcp__ccd_sidebar__set_pinned",
+  "mcp__ccd_sidebar__set_unread",
+  "mcp__ccd_sidebar__set_view",
+  "mcp__ccd_connectors__reconnect_session_connector",
+  "mcp__ccd_connectors__session_connectors_status",
+  "mcp__ccd_connectors__set_session_connector_enabled",
+  "mcp__ccd_session_mgmt__send_message",
+  "SendMessage",
+  "mcp__codex_app__send_message_to_thread",
+  "codex_appsend_message_to_thread",
+  "collaborationsend_message",
+];
+
 describe("hook post-tool-use", () => {
   it("records events and checks the worker every N calls", async () => {
     const api = fakeApi({ worker_stuck: 0.9 });
@@ -203,6 +227,72 @@ describe("hook post-tool-use", () => {
     expect(api.requests[0].state.events).toHaveLength(3);
     expect(Object.keys(api.requests[0].questions)).toContain("worker_stuck");
     expect(JSON.parse(out).hookSpecificOutput.additionalContext).toContain("stuck");
+  });
+  it.each([["claude"], ["codex"]])("leaves housekeeping calls out of the window and the count (%s input)", async (agent) => {
+    const api = fakeApi({ worker_stuck: 0.9 });
+    configureFetch(api.fetch);
+    const extra = agent === "codex" ? { turn_id: "t1" } : {};
+    const call = (tool_name: string) => main(["hook", "post-tool-use", "--every", "2", "--input", JSON.stringify({ session_id: `h-${agent}`, transcript_path: transcript(), cwd: dir, tool_name, tool_input: {}, tool_response: {}, ...extra })], stdout);
+    expect([...HOUSEKEEPING_TOOLS].sort()).toEqual([...HOUSEKEEPING].sort());
+    await call("Bash");
+    for (const name of HOUSEKEEPING) await call(name);
+    expect(api.requests).toHaveLength(0);
+    expect(readSession(`h-${agent}`)).toMatchObject({ count: 1, events: [{ tool: "Bash" }] });
+    await call("Bash");
+    expect(api.requests[0].state.events.map((e: { tool: string }) => e.tool)).toEqual(["Bash", "Bash"]);
+  });
+  it("saves the session's starting state on a housekeeping call, so earlier edits are not judged", async () => {
+    const api = fakeApi({});
+    configureFetch(api.fetch);
+    const git = (...a: string[]) => execFileSync("git", a, { cwd: dir });
+    git("init", "-q");
+    git("-c", "user.email=a@b", "-c", "user.name=a", "commit", "-qm", "base", "--allow-empty");
+    writeFileSync(join(dir, "earlier.ts"), "export const before = 1;\n");
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "b1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("SendMessage");
+    const saved = readSession("b1");
+    expect(saved).toMatchObject({ count: 0, events: [], untracked: expect.arrayContaining(["earlier.ts"]) });
+    await post("Bash");
+    expect(readSession("b1")).toMatchObject({ base: saved.base, untracked: saved.untracked, count: 1 });
+  });
+  it("keeps a long-idle session's starting state alive through housekeeping calls", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (session_id: string, tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id, cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("old", "Bash");
+    const before = readSession("old");
+    const old = new Date(Date.now() - 8 * 24 * 3600 * 1000);
+    utimesSync(join(dir, ".x", "state", "jev-axi", "sessions", "old.json"), old, old);
+    await post("old", "SendMessage");
+    await post("new", "Bash");
+    expect(readSession("old")).toEqual(before);
+  });
+  it("marks a session live without rewriting it, so a parallel call's event survives", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "live", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("Bash");
+    const file = join(dir, ".x", "state", "jev-axi", "sessions", "live.json");
+    const spaced = readFileSync(file, "utf8") + "\n";
+    writeFileSync(file, spaced);
+    const old = new Date(Date.now() - 3600 * 1000);
+    utimesSync(file, old, old);
+    await post("SendMessage");
+    expect(readFileSync(file, "utf8")).toBe(spaced);
+    expect(statSync(file).mtimeMs).toBeGreaterThan(old.getTime() + 1000);
+  });
+  it("repairs a session file that an interrupted write left unreadable", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const post = (tool_name: string) => main(["hook", "post-tool-use", "--input", JSON.stringify({ session_id: "torn", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    await post("Bash");
+    const file = join(dir, ".x", "state", "jev-axi", "sessions", "torn.json");
+    writeFileSync(file, readFileSync(file, "utf8").slice(0, 20));
+    await post("SendMessage");
+    expect(JSON.parse(readFileSync(file, "utf8")).untracked).toBeDefined();
+  });
+  it("still counts work tools, including ones whose names resemble housekeeping", async () => {
+    configureFetch(fakeApi({}).fetch);
+    const work = ["Bash", "Agent", "mcp__ccd_session_mgmt__list_events", "mcp__ccd_session_mgmt__archive_session", "mcp__plugin_slack_slack__send_message", "mcp__ccd_sidebar__unknown_tool", "SendMessageToUser", "collaborationfollowup_task"];
+    for (const tool_name of work) await main(["hook", "post-tool-use", "--every", "100", "--input", JSON.stringify({ session_id: "w1", cwd: dir, tool_name, tool_input: {}, tool_response: {} })], stdout);
+    expect(readSession("w1").events.map((e) => e.tool)).toEqual(work);
   });
   it("records an escalation without a post-tool-use note", async () => {
     configureFetch(fakeApi({ needs_human: 0.9, worker_stuck: 0.95, work_off_track: 0.85 }).fetch);

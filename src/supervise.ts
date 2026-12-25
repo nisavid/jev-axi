@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { evaluate, type EvalOptions, type EvalResult, type NoulAnswer } from "./client.js";
@@ -203,17 +203,78 @@ export function readSession(id: string): Session {
   }
 }
 
-/** Record one tool call in the session's bounded event tail. */
-export function recordEvent(id: string, cwd: string, event: SessionEvent): Session {
-  const s = readSession(id);
-  if (s.count === 0) {
-    Object.assign(s, sessionBase(cwd));
-    pruneSessions();
-  }
-  s.count++;
-  s.events = [...s.events, { tool: event.tool, input: event.input.slice(0, T.eventChars), result: event.result.slice(-T.eventChars) }].slice(-T.events);
+/**
+ * Calls that only tidy the harness or pass messages between sessions. They say nothing about the work,
+ * so PostToolUse neither stores nor counts them. Exact names: a pattern could drop a real work tool.
+ */
+export const HOUSEKEEPING_TOOLS: ReadonlySet<string> = new Set([
+  "mcp__ccd_sidebar__create_group",
+  "mcp__ccd_sidebar__create_section",
+  "mcp__ccd_sidebar__delete_group",
+  "mcp__ccd_sidebar__delete_section",
+  "mcp__ccd_sidebar__list_groups",
+  "mcp__ccd_sidebar__list_sections",
+  "mcp__ccd_sidebar__mark_completed",
+  "mcp__ccd_sidebar__move_sessions",
+  "mcp__ccd_sidebar__rename_group",
+  "mcp__ccd_sidebar__rename_section",
+  "mcp__ccd_sidebar__set_pinned",
+  "mcp__ccd_sidebar__set_unread",
+  "mcp__ccd_sidebar__set_view",
+  "mcp__ccd_connectors__reconnect_session_connector",
+  "mcp__ccd_connectors__session_connectors_status",
+  "mcp__ccd_connectors__set_session_connector_enabled",
+  "mcp__ccd_session_mgmt__send_message",
+  "SendMessage",
+  // Codex: thread-to-thread (MCP and dynamic tool forms) and agent-to-agent; it joins a namespace with no separator.
+  "mcp__codex_app__send_message_to_thread",
+  "codex_appsend_message_to_thread",
+  "collaborationsend_message",
+]);
+
+const writeSession = (id: string, s: Session): void => {
   ensureDir(paths.sessionsDir());
   writeFileSync(sessionFile(id), JSON.stringify(s));
+};
+
+/** The session, with the repository's starting state saved on first sight, so the Stop hook judges only its own work. */
+export function startSession(id: string, cwd: string): Session {
+  const s = readSession(id);
+  if (s.untracked !== undefined) return s;
+  const start = sessionBase(cwd);
+  // Read again before writing: a parallel call may have been halfway through writing the file.
+  const latest = readSession(id);
+  if (latest.untracked !== undefined) return latest;
+  Object.assign(latest, start);
+  pruneSessions();
+  writeSession(id, latest);
+  return latest;
+}
+
+/** Start the session if needed and mark it live, so pruning by age keeps its starting state. */
+export function keepSession(id: string, cwd: string): void {
+  const s = readSession(id);
+  // No starting state: the file is missing, or an interrupted write left it unreadable.
+  if (s.untracked === undefined) {
+    startSession(id, cwd);
+    return;
+  }
+  try {
+    // Touch only: rewriting here could overwrite an event that a parallel call just recorded.
+    const now = new Date();
+    utimesSync(sessionFile(id), now, now);
+  } catch {
+    // Pruning just removed the file: restore what was read.
+    writeSession(id, s);
+  }
+}
+
+/** Record one tool call in the session's bounded event tail. */
+export function recordEvent(id: string, cwd: string, event: SessionEvent): Session {
+  const s = startSession(id, cwd);
+  s.count++;
+  s.events = [...s.events, { tool: event.tool, input: event.input.slice(0, T.eventChars), result: event.result.slice(-T.eventChars) }].slice(-T.events);
+  writeSession(id, s);
   return s;
 }
 
