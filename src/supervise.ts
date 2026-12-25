@@ -240,12 +240,15 @@ const writeSession = (id: string, s: Session): void => {
 /** The session, with the repository's starting state saved on first sight, so the Stop hook judges only its own work. */
 export function startSession(id: string, cwd: string): Session {
   const s = readSession(id);
-  if (s.untracked === undefined) {
-    Object.assign(s, sessionBase(cwd));
-    pruneSessions();
-    writeSession(id, s);
-  }
-  return s;
+  if (s.untracked !== undefined) return s;
+  const start = sessionBase(cwd);
+  // Read again before writing: a parallel call may have been halfway through writing the file.
+  const latest = readSession(id);
+  if (latest.untracked !== undefined) return latest;
+  Object.assign(latest, start);
+  pruneSessions();
+  writeSession(id, latest);
+  return latest;
 }
 
 /** Start the session if needed and mark it live, so pruning by age keeps its starting state. */

@@ -5334,12 +5334,14 @@ function readSession(id) {
 }
 function startSession(id, cwd) {
   const s = readSession(id);
-  if (s.untracked === void 0) {
-    Object.assign(s, sessionBase(cwd));
-    pruneSessions();
-    writeSession(id, s);
-  }
-  return s;
+  if (s.untracked !== void 0) return s;
+  const start = sessionBase(cwd);
+  const latest = readSession(id);
+  if (latest.untracked !== void 0) return latest;
+  Object.assign(latest, start);
+  pruneSessions();
+  writeSession(id, latest);
+  return latest;
 }
 function keepSession(id, cwd) {
   const s = readSession(id);
